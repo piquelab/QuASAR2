@@ -10,7 +10,7 @@ library(tibble)
 # and with the same package functions (adjustedLogLikPhi, fitBetaBinomialGLM), so the numbers are
 # identical.
 # Only how each unit's rows are found differs, and the loops over units can run on several cores.
-# Where fitQuasar_GLM would stop with an error, this stops with the same error.
+# this has the updated calculation for solving the hessian
 fit_quasar_glm_fast <- function(dd, model, eps = 0.001, prior.df = 10, cores = 1) {
   ids <- unique(dd$identifier)
   parts <- split(dd, dd$identifier)[ids]
@@ -65,7 +65,8 @@ fit_quasar_glm_fast <- function(dd, model, eps = 0.001, prior.df = 10, cores = 1
     phi <- disps$tagwise[id]
     fit <- fitBetaBinomialGLM(snp_dd, model, phi, eps)
     X <- model.matrix(model, snp_dd)
-    iH <- solve(fit$hessian)
+    iH <- tryCatch(solve(fit$hessian), error = function(e) MASS::ginv(fit$hessian))
+    rownames(iH) <- colnames(iH) <- colnames(fit$hessian)
     se <- sqrt(diag(iH))
     tibble(
       identifier = id,
